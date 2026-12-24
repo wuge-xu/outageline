@@ -1,0 +1,32 @@
+[
+  {"name": "outage_then_ticket", "turns": [
+    {"say": "Hi, my power is out", "intent": "ask_zip", "has": "zip code"},
+    {"say": "nine four one oh seven", "intent": "status_outage", "has": "failed underground transformer", "has2": "about 1 hour and 35 minutes"},
+    {"say": "yes please", "intent": "ticket_created", "has": "Your reference is O L"},
+    {"say": "no thanks that's all", "intent": "goodbye", "end": true}
+  ]},
+  {"name": "gas_emergency_overrides_everything", "turns": [
+    {"say": "I smell gas and there are sparks outside", "intent": "emergency", "has": "nine one one", "end": true, "priority": "P1"}
+  ]},
+  {"name": "clear_zip_in_one_breath", "turns": [
+    {"say": "Is there an outage at 1 0 0 0 1", "intent": "status_clear", "has": "no outage in Chelsea"}
+  ]},
+  {"name": "planned_maintenance", "turns": [
+    {"say": "any lights out at 60601?", "intent": "status_outage", "has": "planned work", "has2": "about 3 hours"}
+  ]},
+  {"name": "unknown_zip_then_log", "turns": [
+    {"say": "zip is 99999", "intent": "status_unknown", "has": "9 9 9 9 9"},
+    {"say": "yeah", "intent": "ticket_created"}
+  ]},
+  {"name": "dtmf_zero_is_human", "turns": [
+    {"dtmf": "0", "intent": "human", "end": true, "priority": "P3"}
+  ]},
+  {"name": "two_fallbacks_hand_off", "turns": [
+    {"say": "banana", "intent": "fallback"},
+    {"say": "purple monkey", "intent": "fallback_handoff", "end": true, "priority": "P3"}
+  ]},
+  {"name": "downed_line_after_zip", "turns": [
+    {"say": "94110", "intent": "status_outage", "has": "Crews are on site"},
+    {"say": "wait there's a wire down on my street", "intent": "emergency", "end": true, "priority": "P1"}
+  ]}
+]

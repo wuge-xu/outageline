@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OutageLine - safety-first voice agent for Twilio ConversationRelay</title>
+<style>
+:root{--bg:#0b1120;--panel:#121b2e;--b:#2c3e5c;--t:#f1f5f9;--m:#94a3b8;--a:#38bdf8;--g:#22c55e;--r:#ef4444;--y:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 Segoe UI,system-ui,sans-serif}
+header{padding:18px 28px;border-bottom:1px solid var(--b)}h1{margin:0;font-size:26px}h1 span{color:var(--a)}
+header p{margin:4px 0 0;color:var(--m)}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;padding:18px 28px}
+.card{background:var(--panel);border:1px solid var(--b);border-radius:14px;padding:16px}
+h2{margin:0 0 10px;font-size:16px;color:var(--a);letter-spacing:.04em;text-transform:uppercase}
+#chat{height:430px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.m{flex-shrink:0;max-width:82%;padding:10px 14px;border-radius:14px;white-space:pre-wrap}
+.agent{background:#0e3a5a;align-self:flex-start;border:1px solid #1d6fa5}
+.caller{background:#1f2d47;align-self:flex-end;border:1px solid var(--b)}
+.agent.emergency{background:#4a1118;border-color:var(--r)}
+.tag{display:block;font-size:12px;color:var(--m);margin-bottom:2px}
+#log{height:330px;overflow:auto;background:#070c18;border-radius:10px;padding:10px;font:13px/1.4 Consolas,monospace;color:#b6f0c3;white-space:pre-wrap}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+input{flex:1;min-width:200px;background:#0b1424;color:var(--t);border:1px solid var(--b);border-radius:10px;padding:10px 12px;font-size:16px}
+button{background:#17304f;color:var(--t);border:1px solid var(--b);border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer}
+button:hover{border-color:var(--a)}button.p{background:var(--a);color:#04121f;font-weight:600}
+.kp{display:grid;grid-template-columns:repeat(3,48px);gap:6px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;margin-right:6px;border:1px solid var(--b)}
+.p1{color:#fecaca;border-color:var(--r)}.ok{color:#bbf7d0;border-color:var(--g)}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Outage<span>Line</span> &mdash; voice agent for utility hotlines</h1>
+<p>The same dialogue engine that runs behind Twilio ConversationRelay (<code>/ws</code>), running live in your browser. Try: <i>"my power is out"</i>, then <i>"nine four one oh seven"</i>. Or: <i>"I smell gas"</i>.</p></header>
+<main>
+<section class="card"><h2>Caller &harr; agent</h2><div id="chat"></div>
+<div class="row"><input id="in" placeholder="Type what the caller says, or press the mic" autocomplete="off">
+<button class="p" id="send">Send</button><button id="mic">Mic</button><button id="reset">New call</button></div>
+<div class="row"><span style="color:var(--m)">Scenarios:</span>
+<button data-s="outage">Outage + ticket</button><button data-s="gas">Gas emergency</button><button data-s="lost">Confused caller</button>
+<label style="color:var(--m);align-self:center"><input type="checkbox" id="tts" style="min-width:0;flex:none"> speak replies</label></div>
+<div class="row"><span style="color:var(--m)">Keypad (DTMF):</span><div class="kp" id="kp"></div></div></section>
+<section class="card"><h2>ConversationRelay frames</h2><div id="log"></div>
+<div class="row" id="badges"></div>
+<p style="color:var(--m);margin:10px 0 0">Safety rule: any mention of gas, sparks or downed lines overrides every other state, tells the caller to dial 911 and ends the call with a P1 handoff payload.</p></section>
+</main>
+<script src="engine.js"></script>
+<script>
+const E=OutageLine,$=id=>document.getElementById(id);let S,turns,ho;
+function log(o){$("log").textContent+=JSON.stringify(o)+"\n";$("log").scrollTop=1e9}
+function add(who,text,cls){const d=document.createElement("div");d.className="m "+who+(cls?" "+cls:"");d.innerHTML='<span class="tag">'+(who=="agent"?"OutageLine":"Caller")+"</span>";d.append(text);$("chat").append(d);$("chat").scrollTop=1e9}
+function badges(){const t=Math.max(0,turns);$("badges").innerHTML='<span class="pill ok">turns: '+t+'</span>'+(ho?'<span class="pill '+(ho.priority=="P1"?"p1":"ok")+'">handoff '+ho.priority+' &middot; '+ho.reason+'</span>':'<span class="pill">no handoff</span>')+'<span class="pill">engine &lt; 1 ms/turn</span>'}
+function reset(){S=E.newSession("CA"+Math.random().toString(16).slice(2,10));turns=0;ho=null;$("chat").innerHTML="";$("log").textContent="";
+ log({type:"setup",callSid:S.call_sid,from:"+15551234567"});add("agent",E.GREETING);badges()}
+function say(text,dtmf){if(S.done)return;
+ if(dtmf){log({type:"dtmf",digit:dtmf});add("caller","[keypad "+dtmf+"]")}else{log({type:"prompt",voicePrompt:text,lang:"en-US",last:true});add("caller",text)}
+ const r=E.respond(S,text,dtmf);turns++;log({type:"text",token:r.text,last:true});add("agent",r.text,r.intent=="emergency"?"emergency":"");
+ if(window.speechSynthesis&&$("tts").checked){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(r.text))}
+ if(r.end){S.done=true;ho=r.handoff;log({type:"end",handoffData:JSON.stringify(Object.assign({callSid:S.call_sid},r.handoff||{}))})}badges()}
+const SC={outage:["Hi, my power is out","nine four one oh seven","yes please","no thanks that's all"],
+ gas:["power is out near me","94110","wait I smell gas and there are sparks"],lost:["banana","purple monkey"]};
+function play(k){reset();SC[k].forEach(t=>say(t))}
+$("send").onclick=()=>{const v=$("in").value;if(v.trim()){say(v);$("in").value=""}};
+$("in").onkeydown=e=>{if(e.key=="Enter")$("send").click()};$("reset").onclick=reset;
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>play(b.dataset.s));
+"123456789*0#".split("").forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>say("",k);$("kp").append(b)});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("mic").onclick=()=>{if(!SR){alert("Speech recognition is not available in this browser; type instead.");return}
+ const r=new SR();r.lang="en-US";r.onresult=e=>say(e.results[0][0].transcript);r.start()};
+reset();const q=new URLSearchParams(location.search).get("scene");if(q&&SC[q])play(q);
+</script></body></html>
